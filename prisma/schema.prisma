@@ -1,0 +1,231 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  TRIAL
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum PlanDuration {
+  MONTHLY
+  ANNUAL
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password      String
+  fullName      String?
+  role          UserRole @default(USER)
+  isActive      Boolean  @default(true)
+  emailVerified Boolean  @default(false)
+  verificationToken String?
+  verificationTokenExpiry DateTime?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  subscriptions UserSubscription[]
+  orders        Order[]
+  apiKeys       ApiKey[]
+  
+  @@map("users")
+}
+
+model GptProduct {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String  @db.Text
+  features    Json?   // Array of features
+  icon        String? // Icon URL or emoji
+  isActive    Boolean @default(true)
+  isFeatured  Boolean @default(false)
+  order       Int     @default(0) // Display order
+  
+  // GPT Configuration
+  gptModel    String  @default("gpt-4") // gpt-3.5-turbo, gpt-4, etc.
+  systemPrompt String @db.Text
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  subscriptionPlans SubscriptionPlan[]
+  
+  @@map("gpt_products")
+}
+
+model SubscriptionPlan {
+  id          String       @id @default(uuid())
+  name        String
+  description String?      @db.Text
+  price       Decimal      @db.Decimal(10, 2)
+  duration    PlanDuration
+  features    Json?        // Array of features
+  isActive    Boolean      @default(true)
+  
+  // Limits
+  maxRequests Int?         // Max API requests per month (null = unlimited)
+  
+  // Stripe
+  stripePriceId String?    @unique
+  
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  // Relations
+  gptProductId String
+  gptProduct   GptProduct  @relation(fields: [gptProductId], references: [id], onDelete: Cascade)
+  
+  subscriptions UserSubscription[]
+  
+  @@map("subscription_plans")
+}
+
+model UserSubscription {
+  id              String             @id @default(uuid())
+  status          SubscriptionStatus @default(TRIAL)
+  
+  // Subscription period
+  startDate       DateTime           @default(now())
+  endDate         DateTime?
+  cancelledAt     DateTime?
+  
+  // Usage tracking
+  requestsUsed    Int                @default(0)
+  lastResetDate   DateTime           @default(now())
+  
+  // Stripe
+  stripeSubscriptionId String?       @unique
+  stripeCustomerId     String?
+  
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  
+  // Relations
+  userId          String
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  planId          String
+  plan            SubscriptionPlan   @relation(fields: [planId], references: [id])
+  
+  @@index([userId, status])
+  @@map("user_subscriptions")
+}
+
+model Order {
+  id              String        @id @default(uuid())
+  orderNumber     String        @unique // e.g., ORD-2024-001
+  status          OrderStatus   @default(PENDING)
+  
+  // Amounts
+  subtotal        Decimal       @db.Decimal(10, 2)
+  tax             Decimal       @db.Decimal(10, 2) @default(0)
+  total           Decimal       @db.Decimal(10, 2)
+  
+  // Order details
+  planDetails     Json          // Snapshot of plan at time of purchase
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  
+  payments        Payment[]
+  
+  @@index([userId, status])
+  @@map("orders")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  amount          Decimal       @db.Decimal(10, 2)
+  status          PaymentStatus @default(PENDING)
+  
+  // Payment method
+  paymentMethod   String        // stripe, paypal, etc.
+  
+  // Stripe
+  stripePaymentIntentId String? @unique
+  stripeChargeId        String?
+  
+  // Metadata
+  metadata        Json?
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  orderId         String
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  @@map("payments")
+}
+
+model ApiKey {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  name        String   // User-friendly name
+  isActive    Boolean  @default(true)
+  lastUsedAt  DateTime?
+  
+  // Usage limits
+  requestCount Int     @default(0)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId, isActive])
+  @@map("api_keys")
+}
+
+model ContactMessage {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  subject   String?
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+  
+  @@map("contact_messages")
+}

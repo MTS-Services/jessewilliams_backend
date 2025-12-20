@@ -13,7 +13,7 @@ exports.getDashboardStats = async (req, res, next) => {
       recentOrders,
       recentUsers
     ] = await Promise.all([
-      prisma.user.count(),
+      prisma.user.count({ where: { role: 'USER' } }),
       prisma.order.count(),
       prisma.userSubscription.count({ where: { status: 'ACTIVE' } }),
       prisma.order.aggregate({
@@ -21,7 +21,7 @@ exports.getDashboardStats = async (req, res, next) => {
         _sum: { total: true }
       }),
       prisma.order.findMany({
-        take: 5,
+        take: 10,
         orderBy: { createdAt: 'desc' },
         include: {
           user: {
@@ -34,6 +34,7 @@ exports.getDashboardStats = async (req, res, next) => {
       }),
       prisma.user.findMany({
         take: 5,
+        where: { role: 'USER' },
         orderBy: { createdAt: 'desc' },
         select: {
           id: true,
@@ -77,6 +78,9 @@ exports.getAllUsers = async (req, res, next) => {
         { lastName: { contains: search, mode: 'insensitive' } }
       ]
     } : {};
+
+    // Only return users with role USER
+    where.role = 'USER';
 
     const [users, total] = await Promise.all([
       prisma.user.findMany({

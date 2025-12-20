@@ -11,6 +11,7 @@ router.get('/plans/:id', subscriptionController.getPlanById);
 // Protected routes
 router.post('/subscribe', auth, subscriptionController.subscribe);
 router.get('/my-subscription', auth, subscriptionController.getMySubscription);
+router.get('/my-subscriptions', auth, subscriptionController.getMySubscriptions);
 router.post('/cancel', auth, subscriptionController.cancelSubscription);
 router.get('/usage', auth, subscriptionController.getUsage);
 

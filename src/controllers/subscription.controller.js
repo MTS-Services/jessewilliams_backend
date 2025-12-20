@@ -160,6 +160,33 @@ exports.getMySubscription = async (req, res, next) => {
   }
 };
 
+// @desc    Get user's subscriptions list
+// @route   GET /api/subscriptions/my-subscriptions
+// @access  Private
+exports.getMySubscriptions = async (req, res, next) => {
+  try {
+    const subscriptions = await prisma.userSubscription.findMany({
+      where: { userId: req.user.id },
+      include: {
+        plan: {
+          include: {
+            gptProduct: true
+          }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    res.json({
+      success: true,
+      count: subscriptions.length,
+      data: subscriptions
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Cancel subscription
 // @route   POST /api/subscriptions/cancel
 // @access  Private

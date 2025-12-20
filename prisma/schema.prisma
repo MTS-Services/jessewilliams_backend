@@ -55,7 +55,7 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   
-  // Relations
+ 
   subscriptions UserSubscription[]
   orders        Order[]
   apiKeys       ApiKey[]
@@ -68,14 +68,14 @@ model GptProduct {
   name        String
   slug        String  @unique
   description String  @db.Text
-  features    Json?   // Array of features
-  icon        String? // Icon URL or emoji
+  features    Json?   
+  icon        String? 
   isActive    Boolean @default(true)
   isFeatured  Boolean @default(false)
-  order       Int     @default(0) // Display order
+  order       Int     @default(0) 
   
-  // GPT Configuration
-  gptModel    String  @default("gpt-4") // gpt-3.5-turbo, gpt-4, etc.
+  
+  gptModel    String  @default("gpt-4") 
   systemPrompt String @db.Text
   
   createdAt   DateTime @default(now())
@@ -93,19 +93,19 @@ model SubscriptionPlan {
   description String?      @db.Text
   price       Decimal      @db.Decimal(10, 2)
   duration    PlanDuration
-  features    Json?        // Array of features
+  features    Json?        
   isActive    Boolean      @default(true)
   
-  // Limits
-  maxRequests Int?         // Max API requests per month (null = unlimited)
+
+  maxRequests Int?         
   
-  // Stripe
+  
   stripePriceId String?    @unique
   
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   
-  // Relations
+ 
   gptProductId String
   gptProduct   GptProduct  @relation(fields: [gptProductId], references: [id], onDelete: Cascade)
   
@@ -118,23 +118,23 @@ model UserSubscription {
   id              String             @id @default(uuid())
   status          SubscriptionStatus @default(TRIAL)
   
-  // Subscription period
+  
   startDate       DateTime           @default(now())
   endDate         DateTime?
   cancelledAt     DateTime?
   
-  // Usage tracking
+  
   requestsUsed    Int                @default(0)
   lastResetDate   DateTime           @default(now())
   
-  // Stripe
+  
   stripeSubscriptionId String?       @unique
   stripeCustomerId     String?
   
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   
-  // Relations
+  
   userId          String
   user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   
@@ -147,16 +147,16 @@ model UserSubscription {
 
 model Order {
   id              String        @id @default(uuid())
-  orderNumber     String        @unique // e.g., ORD-2024-001
+  orderNumber     String        @unique 
   status          OrderStatus   @default(PENDING)
   
-  // Amounts
+  
   subtotal        Decimal       @db.Decimal(10, 2)
   tax             Decimal       @db.Decimal(10, 2) @default(0)
   total           Decimal       @db.Decimal(10, 2)
   
   // Order details
-  planDetails     Json          // Snapshot of plan at time of purchase
+  planDetails     Json         
   
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -177,13 +177,12 @@ model Payment {
   status          PaymentStatus @default(PENDING)
   
   // Payment method
-  paymentMethod   String        // stripe, paypal, etc.
+  paymentMethod   String        
   
   // Stripe
   stripePaymentIntentId String? @unique
   stripeChargeId        String?
   
-  // Metadata
   metadata        Json?
   
   createdAt       DateTime      @default(now())
@@ -199,7 +198,7 @@ model Payment {
 model ApiKey {
   id          String   @id @default(uuid())
   key         String   @unique
-  name        String   // User-friendly name
+  name        String  
   isActive    Boolean  @default(true)
   lastUsedAt  DateTime?
   
@@ -209,7 +208,7 @@ model ApiKey {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   
-  // Relations
+ 
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   

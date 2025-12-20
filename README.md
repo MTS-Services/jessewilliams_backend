@@ -4,13 +4,16 @@ Backend API for selling Custom GPT tools with subscription-based access.
 
 ## Features
 
-- User authentication & authorization
-- GPT product management
-- Subscription plans (monthly/annual)
-- Stripe payment integration
-- User dashboard & admin panel
-- API access management
-- Order tracking
+- ✅ User authentication & authorization (JWT)
+- ✅ GPT product management
+- ✅ Subscription plans (monthly/annual)
+- ✅ **Stripe payment integration with webhooks**
+- ✅ User dashboard & admin panel
+- ✅ API access management
+- ✅ Order tracking
+- ✅ Payment history
+- ✅ Automated subscription activation
+- ✅ Refund processing (Admin)
 
 ## Tech Stack
 
@@ -65,10 +68,17 @@ npm run dev
 - `DELETE /api/gpts/:id` - Delete GPT (Admin)
 
 ### Subscriptions
-- `GET /api/subscriptions` - Get all plans
+- `GET /api/subscriptions/plans` - Get all plans
+- `GET /api/subscriptions/my-subscriptions` - Get user subscriptions
 - `POST /api/subscriptions/subscribe` - Subscribe to plan
-- `GET /api/subscriptions/my-subscription` - Get user subscription
 - `POST /api/subscriptions/cancel` - Cancel subscription
+
+### **Payments (Stripe Integration)**
+- `POST /api/payments/create-checkout-session` - Create Stripe checkout
+- `POST /api/payments/webhook` - Handle Stripe webhooks
+- `GET /api/payments/verify-session/:sessionId` - Verify payment status
+- `GET /api/payments/history` - Get payment history
+- `POST /api/payments/refund` - Process refund (Admin)
 
 ### Orders
 - `POST /api/orders/create` - Create order
@@ -85,13 +95,77 @@ npm run dev
 ```
 src/
 ├── config/          # Configuration files
+│   └── database.js  # Prisma client
 ├── controllers/     # Request handlers
+│   ├── auth.controller.js
+│   ├── gpt.controller.js
+│   ├── order.controller.js
+│   ├── payment.controller.js      # ⭐ Stripe payment handling
+│   ├── subscription.controller.js
+│   └── admin.controller.js
 ├── middleware/      # Custom middleware
+│   ├── auth.js      # JWT authentication
+│   ├── isAdmin.js   # Admin authorization
+│   └── errorHandler.js
 ├── routes/          # API routes
+│   ├── auth.routes.js
+│   ├── gpt.routes.js
+│   ├── order.routes.js
+│   ├── payment.routes.js          # ⭐ Payment endpoints
+│   ├── subscription.routes.js
+│   └── admin.routes.js
 ├── services/        # Business logic
-├── utils/           # Helper functions
+│   ├── auth.service.js
+│   ├── email.service.js
+│   └── stripe.service.js          # ⭐ Stripe integration
 └── server.js        # Entry point
 ```
+
+## Payment Integration
+
+This project includes a complete Stripe payment system with webhook support.
+
+### Quick Start (Testing Payments)
+
+1. **Add Stripe keys to `.env`**:
+   ```env
+   STRIPE_SECRET_KEY=sk_test_...
+   STRIPE_PUBLISHABLE_KEY=pk_test_...
+   STRIPE_WEBHOOK_SECRET=whsec_...
+   ```
+
+2. **Start server**:
+   ```bash
+   npm run dev
+   ```
+
+3. **Set up webhooks** (in another terminal):
+   ```bash
+   stripe login
+   stripe listen --forward-to localhost:3000/api/payments/webhook
+   ```
+
+4. **Test with Postman**:
+   - Import `Stripe_Payment_API.postman_collection.json`
+   - Run: Login → Get Plans → Create Checkout Session
+   - Open checkout URL in browser
+   - Use test card: `4242 4242 4242 4242`
+
+### Documentation
+
+- 📖 [**STRIPE_QUICK_START.md**](STRIPE_QUICK_START.md) - Quick testing guide
+- 📖 [**STRIPE_INTEGRATION.md**](STRIPE_INTEGRATION.md) - Complete technical documentation
+- 📖 [**PAYMENT_FLOW_DIAGRAM.md**](PAYMENT_FLOW_DIAGRAM.md) - Visual flow diagrams
+- 📖 [**FRONTEND_INTEGRATION_EXAMPLES.js**](FRONTEND_INTEGRATION_EXAMPLES.js) - Frontend code examples
+- 📖 [**IMPLEMENTATION_SUMMARY.md**](IMPLEMENTATION_SUMMARY.md) - Implementation overview
+
+### Test Cards
+
+| Card Number | Result |
+|------------|---------|
+| `4242 4242 4242 4242` | Success |
+| `4000 0000 0000 0002` | Declined |
+| `4000 0025 0000 3155` | 3D Secure |
 
 ## License
 

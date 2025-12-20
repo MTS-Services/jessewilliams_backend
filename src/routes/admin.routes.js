@@ -15,4 +15,4 @@ router.delete('/users/:id', adminController.deleteUser);
 router.get('/orders', adminController.getAllOrders);
 router.get('/subscriptions', adminController.getAllSubscriptions);
 
-module.exports = router;
+module.exports = router; 

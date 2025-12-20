@@ -21,6 +21,21 @@ async function main() {
   });
   console.log('✅ Admin user created:', admin.email);
 
+  // Create second admin user (admin@gmail.com)
+  const admin2Password = await bcrypt.hash('admin12345', 10);
+  const admin2 = await prisma.user.upsert({
+    where: { email: 'admin@gmail.com' },
+    update: {},
+    create: {
+      email: 'admin@gmail.com',
+      password: admin2Password,
+      fullName: 'Admin',
+      role: 'ADMIN',
+      emailVerified: true
+    }
+  });
+  console.log('✅ Secondary admin user created:', admin2.email);
+
   // Create Deal Hunter GPT
   const dealHunterGpt = await prisma.gptProduct.upsert({
     where: { slug: 'deal-hunter' },

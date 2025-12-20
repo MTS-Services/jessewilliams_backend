@@ -50,16 +50,34 @@ exports.createCheckoutSession = async (req, res, next) => {
 exports.handleWebhook = async (req, res, next) => {
   const signature = req.headers['stripe-signature'];
 
+  // Determine raw payload for Stripe signature verification
+  let rawPayload;
+  if (Buffer.isBuffer(req.body)) {
+    rawPayload = req.body;
+  } else if (req.rawBody && Buffer.isBuffer(req.rawBody)) {
+    rawPayload = req.rawBody;
+  } else if (typeof req.body === 'string') {
+    rawPayload = Buffer.from(req.body);
+  }
+
+  if (!rawPayload) {
+    console.error('Webhook error: missing raw request body for signature verification');
+    return res.status(400).json({
+      success: false,
+      message: 'Missing raw request body. Ensure the webhook route is using express.raw() or that express.json() is configured with a verify hook to preserve the raw body.'
+    });
+  }
+
   try {
-    // Verify and handle webhook
-    const result = await stripeService.handleWebhook(req.body, signature);
+    // Verify and handle webhook using raw payload
+    const result = await stripeService.handleWebhook(rawPayload, signature);
 
     res.json(result);
   } catch (error) {
-    console.error('Webhook error:', error);
+    console.error('Webhook error:', error.message || error);
     return res.status(400).json({
       success: false,
-      message: error.message
+      message: error.message || 'Webhook handling error'
     });
   }
 };

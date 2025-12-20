@@ -12,6 +12,7 @@ const orderRoutes = require('./routes/order.routes');
 const adminRoutes = require('./routes/admin.routes');
 const contactRoutes = require('./routes/contact.routes');
 const paymentRoutes = require('./routes/payment.routes');
+const paymentController = require('./controllers/payment.controller');
 
 // Import error handler
 const errorHandler = require('./middleware/errorHandler');
@@ -28,6 +29,10 @@ app.use(cors({
 
 // Webhook route needs raw body - must be BEFORE express.json()
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
+
+// Also accept legacy/alternate webhook path and forward to payment handler
+app.use('/api/webhooks', express.raw({ type: 'application/json' }));
+app.post('/api/webhooks', (req, res, next) => paymentController.handleWebhook(req, res, next));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

@@ -49,7 +49,7 @@ app.use(morgan('dev'));
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Welcome to JesseWilliam project'
+    message: 'Welcome to JesseWilliams Backend API'
   });
 });
 

@@ -7,11 +7,13 @@ const morgan = require('morgan');
 // Import routes
 const authRoutes = require('./routes/auth.routes');
 const gptRoutes = require('./routes/gpt.routes');
+const profileRoutes = require('./routes/profile.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const orderRoutes = require('./routes/order.routes');
 const adminRoutes = require('./routes/admin.routes');
 const contactRoutes = require('./routes/contact.routes');
 const paymentRoutes = require('./routes/payment.routes');
+const aiProxyRoutes = require('./routes/ai-proxy.routes');
 const paymentController = require('./controllers/payment.controller');
 
 // Import error handler
@@ -23,11 +25,16 @@ const PORT = process.env.PORT || 3000;
 // Middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: [
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'https://deal-hunter-delta.vercel.app',
+    process.env.FRONTEND_URL
+  ].filter(Boolean),
   credentials: true
 }));
 
-// Webhook route needs raw body - must be BEFORE express.json()
+// Webhook route needs raw body 
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 
 // Also accept legacy/alternate webhook path and forward to payment handler
@@ -54,12 +61,14 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
 app.use('/api/gpts', gptRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/ai', aiProxyRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -69,7 +78,7 @@ app.use((req, res) => {
   });
 });
 
-// Error handler (must be last)
+// Error handler 
 app.use(errorHandler);
 
 // Start server

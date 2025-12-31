@@ -59,8 +59,37 @@ model User {
   subscriptions UserSubscription[]
   orders        Order[]
   apiKeys       ApiKey[]
+
+  profile  UserProfile?
   
   @@map("users")
+}
+
+model UserProfile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  
+  // Onboarding Data
+  propertyType        String   // residential, commercial, land
+  strategy            String   // fix-and-flip, rental
+  rentalType          String?  // short-term, long-term
+  startingCapital     Decimal  @db.Decimal(12, 2)
+  targetGeography     String
+  investmentTimeline  String
+  profitGoal          Decimal  @db.Decimal(12, 2)
+  
+  // Additional Context
+  riskTolerance       String?  // low, moderate, high
+  experience          String?  // beginner, intermediate, advanced
+  preferences         Json?    // Additional flexible data
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  // Relation
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_profiles")
 }
 
 model GptProduct {

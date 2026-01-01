@@ -26,9 +26,9 @@ const PORT = process.env.PORT || 3000;
 app.use(helmet());
 app.use(cors({
   origin: [
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'https://deal-hunter-delta.vercel.app',
+    'localhost:5173',
+    'localhost:3000',
+    'deal-hunter-delta.vercel.app',
     process.env.FRONTEND_URL
   ].filter(Boolean),
   credentials: true

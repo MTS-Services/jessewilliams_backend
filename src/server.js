@@ -24,14 +24,15 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(helmet());
-
 app.use(cors({
-  origin: '*', 
-  credentials: false, 
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  origin: [
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'https://deal-hunter-delta.vercel.app',
+    process.env.FRONTEND_URL
+  ].filter(Boolean),
+  credentials: true
 }));
-
 
 // Webhook route needs raw body 
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
@@ -48,7 +49,7 @@ app.use(morgan('dev'));
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Welcome to JesseWilliams Backend API'
+    message: 'Welcome to JesseWilliam project'
   });
 });
 

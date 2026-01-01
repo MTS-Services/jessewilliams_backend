@@ -24,15 +24,14 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(helmet());
+
 app.use(cors({
-  origin: [
-    'localhost:5173',
-    'localhost:3000',
-    'deal-hunter-delta.vercel.app',
-    process.env.FRONTEND_URL
-  ].filter(Boolean),
-  credentials: true
+  origin: '*', 
+  credentials: false, 
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
+
 
 // Webhook route needs raw body 
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));

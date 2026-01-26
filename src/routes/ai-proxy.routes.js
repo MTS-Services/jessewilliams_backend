@@ -1,7 +1,11 @@
-const express = require("express");
-const axios = require("axios");
-const { PrismaClient } = require("@prisma/client");
-const auth = require("../middleware/auth");
+const express = require('express');
+const axios = require('axios');
+const { PrismaClient } = require('@prisma/client');
+const auth = require('../middleware/auth');
+const { checkSubscriptionDynamic } = require('../middleware/checkSubscription');
+const { deductTokens } = require('../services/subscription.service');
+const { calculateChatTokens, tokensToCredits } = require('../utils/tokenCounter');
+
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -12,10 +16,9 @@ const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET;
 /**
  * =====================================================
  * ONBOARDING ENDPOINT - SAVE PROFILE TO DATABASE
- * ENDPOINT : /api/ai/onboarding
  * =====================================================
  */
-router.post("/onboarding", auth, async (req, res) => {
+router.post('/onboarding', auth, async (req, res) => {
   try {
     console.log(`📋 Onboarding request from user: ${req.user.id}`);
     const { profile } = req.body;
@@ -23,31 +26,24 @@ router.post("/onboarding", auth, async (req, res) => {
     if (!profile) {
       return res.status(400).json({
         success: false,
-        error: "Profile data is required",
+        error: 'Profile data is required'
       });
     }
 
     // Validate required fields
-    const requiredFields = [
-      "propertyType",
-      "strategy",
-      "startingCapital",
-      "targetGeography",
-      "investmentTimeline",
-      "profitGoal",
-    ];
-    const missingFields = requiredFields.filter((field) => !profile[field]);
-
+    const requiredFields = ['propertyType', 'strategy', 'startingCapital', 'targetGeography', 'investmentTimeline', 'profitGoal'];
+    const missingFields = requiredFields.filter(field => !profile[field]);
+    
     if (missingFields.length > 0) {
       return res.status(400).json({
         success: false,
-        error: `Missing required fields: ${missingFields.join(", ")}`,
+        error: `Missing required fields: ${missingFields.join(', ')}`
       });
     }
 
     // SAVE TO DATABASE - Use findUnique then update or create
     let userProfile = await prisma.userProfile.findUnique({
-      where: { userId: req.user.id },
+      where: { userId: req.user.id }
     });
 
     if (userProfile) {
@@ -61,8 +57,8 @@ router.post("/onboarding", auth, async (req, res) => {
           startingCapital: parseFloat(profile.startingCapital),
           targetGeography: profile.targetGeography,
           investmentTimeline: profile.investmentTimeline,
-          profitGoal: parseFloat(profile.profitGoal),
-        },
+          profitGoal: parseFloat(profile.profitGoal)
+        }
       });
     } else {
       // Create new profile
@@ -75,13 +71,13 @@ router.post("/onboarding", auth, async (req, res) => {
           startingCapital: parseFloat(profile.startingCapital),
           targetGeography: profile.targetGeography,
           investmentTimeline: profile.investmentTimeline,
-          profitGoal: parseFloat(profile.profitGoal),
-        },
+          profitGoal: parseFloat(profile.profitGoal)
+        }
       });
     }
 
-    console.log("✅ Profile saved to database successfully");
-
+    console.log('✅ Profile saved to database successfully');
+    
     // Only send to AI service if it's configured
     if (AI_SERVICE_URL) {
       try {
@@ -90,59 +86,26 @@ router.post("/onboarding", auth, async (req, res) => {
           { userId: req.user.id, profile },
           {
             headers: {
-              Authorization: `Bearer ${INTERNAL_API_SECRET}`,
-              "Content-Type": "application/json",
+              'Authorization': `Bearer ${INTERNAL_API_SECRET}`,
+              'Content-Type': 'application/json'
             },
-            timeout: 10000,
-          },
+            timeout: 10000
+          }
         );
-        console.log("✅ Profile also sent to AI service");
+        console.log('✅ Profile also sent to AI service');
       } catch (aiError) {
-        console.warn(
-          "⚠️ AI service sync failed (non-critical):",
-          aiError.message,
-        );
+        console.warn('⚠️ AI service sync failed (non-critical):', aiError.message);
         // Don't fail the whole request if AI service is down
       }
     }
 
-    res.json({ success: true, message: "Profile saved successfully" });
+    res.json({ success: true, message: 'Profile saved successfully' });
   } catch (error) {
-    console.error("❌ Onboarding error:", error.message);
-    console.error("Full error:", error);
+    console.error('❌ Onboarding error:', error.message);
+    console.error('Full error:', error);
     res.status(500).json({
       success: false,
-      error: error.message || "Failed to save profile",
-    });
-  }
-});
-/**
- * =====================================================
- * ONBOARDING ENDPOINT - GET PROFILE FROM DATABASE
- * =====================================================
- */
-
-router.get("/onboarding", auth, async (req, res) => {
-  try {
-    console.log(`📋 Fetching onboarding profile for user: ${req.user.id}`);
-
-    const userProfile = await prisma.userProfile.findUnique({
-      where: { userId: req.user.id },
-    });
-
-    if (!userProfile) {
-      return res.status(404).json({
-        success: false,
-        error: "Profile not found",
-      });
-    }
-
-    res.json({ success: true, profile: userProfile });
-  } catch (error) {
-    console.error("❌ Error fetching profile:", error.message);
-    res.status(500).json({
-      success: false,
-      error: error.message || "Failed to fetch profile",
+      error: error.message || 'Failed to save profile'
     });
   }
 });
@@ -152,7 +115,7 @@ router.get("/onboarding", auth, async (req, res) => {
  * CHAT ENDPOINT WITH STREAMING AND FILE GENERATION
  * =====================================================
  */
-router.post("/chat", auth, async (req, res) => {
+router.post('/chat', auth, checkSubscriptionDynamic, async (req, res) => {
   try {
     console.log(`💬 Chat request from user: ${req.user.id}`);
     const { message, sessionId, agentType } = req.body;
@@ -160,20 +123,20 @@ router.post("/chat", auth, async (req, res) => {
     if (!message || !sessionId) {
       return res.status(400).json({
         success: false,
-        error: "Message and sessionId are required",
+        error: 'Message and sessionId are required'
       });
     }
 
-    // FETCH USER PROFILE FROM DATABASE
+    // FETCH USER PROFILE
     const userProfile = await prisma.userProfile.findUnique({
-      where: { userId: req.user.id },
+      where: { userId: req.user.id }
     });
 
     if (!userProfile) {
       return res.status(400).json({
         success: false,
-        error: "Please complete onboarding first",
-        needsOnboarding: true,
+        error: 'Please complete onboarding first',
+        needsOnboarding: true
       });
     }
 
@@ -185,7 +148,7 @@ router.post("/chat", auth, async (req, res) => {
           userId: req.user.id,
           sessionId,
           message,
-          agentType: agentType || "deal-hunter",
+          agentType: agentType || 'deal-hunter',
           userProfile: {
             propertyType: userProfile.propertyType,
             strategy: userProfile.strategy,
@@ -193,113 +156,117 @@ router.post("/chat", auth, async (req, res) => {
             startingCapital: userProfile.startingCapital.toString(),
             targetGeography: userProfile.targetGeography,
             investmentTimeline: userProfile.investmentTimeline,
-            profitGoal: userProfile.profitGoal.toString(),
-          },
+            profitGoal: userProfile.profitGoal.toString()
+          }
         },
         {
           headers: {
-            Authorization: `Bearer ${INTERNAL_API_SECRET}`,
-            "Content-Type": "application/json",
+            'Authorization': `Bearer ${INTERNAL_API_SECRET}`,
+            'Content-Type': 'application/json'
           },
-          timeout: 90000,
-        },
+          timeout: 90000
+        }
       );
+
+      const aiResponse = response.data.response;
+
+      // ============================================
+      // CALCULATE & DEDUCT TOKENS
+      // ============================================
+      const tokenUsage = calculateChatTokens(message, aiResponse);
+      
+      try {
+        await deductTokens(req.user.id, tokenUsage.totalTokens);
+        console.log(`💳 Deducted ${tokensToCredits(tokenUsage.totalTokens).toFixed(3)} credits`);
+      } catch (deductError) {
+        console.error('❌ Token deduction error:', deductError);
+        // Continue anyway - don't fail the request
+      }
 
       // ============================================
       // CHECK IF FILE WAS GENERATED
       // ============================================
       if (response.data.fileGenerated && response.data.file) {
-        console.log("📄 File generated, returning JSON response");
-
-        // Return JSON response with file data
+        console.log('📄 File generated, returning JSON response');
+        
         return res.json({
           success: true,
-          response: response.data.response,
+          response: aiResponse,
           sessionId,
           fileGenerated: true,
           file: {
             name: response.data.file.name,
-            data: response.data.file.data, // base64
-            mimeType: response.data.file.mimeType,
+            data: response.data.file.data,
+            mimeType: response.data.file.mimeType
           },
+          tokenUsage: {
+            used: tokenUsage.totalTokens,
+            credits: tokensToCredits(tokenUsage.totalTokens).toFixed(3)
+          }
         });
       }
 
       // ============================================
       // STREAM TEXT RESPONSE
       // ============================================
-      console.log("💬 Streaming text response");
+      console.log('💬 Streaming text response');
+      
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
 
-      // Set headers for SSE streaming
-      res.setHeader("Content-Type", "text/event-stream");
-      res.setHeader("Cache-Control", "no-cache");
-      res.setHeader("Connection", "keep-alive");
-      res.setHeader("X-Accel-Buffering", "no"); // Disable nginx buffering
-
-      // Get the full response
-      const fullResponse = response.data.response;
-
-      // Simulate streaming by sending chunks word by word
-      const words = fullResponse.split(" ");
-
+      const words = aiResponse.split(' ');
+      
       for (let i = 0; i < words.length; i++) {
-        const chunk = words[i] + (i < words.length - 1 ? " " : "");
-
-        // Send chunk as SSE
+        const chunk = words[i] + (i < words.length - 1 ? ' ' : '');
         res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
-
-        // Small delay to simulate natural typing (30ms per word)
-        await new Promise((resolve) => setTimeout(resolve, 30));
-
-        // Flush the response to ensure chunk is sent immediately
+        await new Promise(resolve => setTimeout(resolve, 30));
         if (res.flush) res.flush();
       }
 
-      // Send completion signal
-      res.write("data: [DONE]\n\n");
+      // Send token usage with completion
+      res.write(`data: ${JSON.stringify({ 
+        tokenUsage: {
+          used: tokenUsage.totalTokens,
+          credits: tokensToCredits(tokenUsage.totalTokens).toFixed(3)
+        }
+      })}\n\n`);
+      res.write('data: [DONE]\n\n');
       res.end();
-    } catch (error) {
-      console.error(
-        "❌ AI Service error:",
-        error.response?.data || error.message,
-      );
 
-      // Only send JSON error if headers not sent yet
+    } catch (error) {
+      console.error('❌ AI Service error:', error.response?.data || error.message);
+      
       if (!res.headersSent) {
         return res.status(500).json({
           success: false,
-          error: "Failed to process message",
+          error: 'Failed to process message'
         });
       }
-
-      // If streaming already started, send error in stream format
-      res.write(
-        `data: ${JSON.stringify({
-          error: "Failed to process message",
-          content: "I apologize, but I encountered an error. Please try again.",
-        })}\n\n`,
-      );
-      res.write("data: [DONE]\n\n");
+      
+      res.write(`data: ${JSON.stringify({ 
+        error: 'Failed to process message',
+        content: 'I apologize, but I encountered an error. Please try again after upgrading your plan.'
+      })}\n\n`);
+      res.write('data: [DONE]\n\n');
       res.end();
     }
-  } catch (error) {
-    console.error("❌ Chat error:", error.message);
 
-    // Only send JSON error if headers not sent yet
+  } catch (error) {
+    console.error('❌ Chat error:', error.message);
+    
     if (!res.headersSent) {
       res.status(500).json({
         success: false,
-        error: "Failed to process message",
+        error: 'Failed to process message'
       });
     } else {
-      // If streaming already started, send error in stream format
-      res.write(
-        `data: ${JSON.stringify({
-          error: "Server error",
-          content: "An unexpected error occurred.",
-        })}\n\n`,
-      );
-      res.write("data: [DONE]\n\n");
+      res.write(`data: ${JSON.stringify({ 
+        error: 'Server error',
+        content: 'An unexpected error occurred.'
+      })}\n\n`);
+      res.write('data: [DONE]\n\n');
       res.end();
     }
   }
@@ -307,16 +274,47 @@ router.post("/chat", auth, async (req, res) => {
 
 /**
  * =====================================================
+ * GET USAGE STATISTICS
+ * =====================================================
+ */
+router.get('/usage', auth, async (req, res) => {
+  try {
+    const { getUsageStats } = require('../services/subscription.service');
+    const stats = await getUsageStats(req.user.id);
+
+    if (!stats) {
+      return res.status(404).json({
+        success: false,
+        message: 'No active subscription found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: stats
+    });
+  } catch (error) {
+    console.error('❌ Usage stats error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch usage statistics'
+    });
+  }
+});
+
+
+/**
+ * =====================================================
  * STATUS ENDPOINT (for frontend polling if needed)
  * =====================================================
  */
-router.get("/chat/status/:sessionId", auth, async (req, res) => {
+router.get('/chat/status/:sessionId', auth, async (req, res) => {
   const { sessionId } = req.params;
 
   // Track status in memory
   res.json({
-    status: "processing",
-    message: "Searching the web and analyzing market data...",
+    status: 'processing',
+    message: 'Searching the web and analyzing market data...'
   });
 });
 
@@ -326,7 +324,7 @@ router.get("/chat/status/:sessionId", auth, async (req, res) => {
  * =====================================================
  */
 if (!INTERNAL_API_SECRET) {
-  console.error("❌ INTERNAL_API_SECRET not set in environment");
+  console.error('❌ INTERNAL_API_SECRET not set in environment');
 } else {
   console.log(`✅ AI Proxy connected to ${AI_SERVICE_URL}`);
 }
@@ -336,23 +334,23 @@ if (!INTERNAL_API_SECRET) {
  * HEALTH / DEBUG ENDPOINT (NO AUTH)
  * =====================================================
  */
-router.get("/test", async (req, res) => {
+router.get('/test', async (req, res) => {
   try {
     const response = await axios.get(`${AI_SERVICE_URL}/health`);
     res.json({
       success: true,
-      message: "AI service reachable",
+      message: 'AI service reachable',
       aiService: response.data,
       config: {
         aiServiceUrl: AI_SERVICE_URL,
-        hasInternalSecret: !!INTERNAL_API_SECRET,
-      },
+        hasInternalSecret: !!INTERNAL_API_SECRET
+      }
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      error: "Unable to reach AI service",
-      details: error.message,
+      error: 'Unable to reach AI service',
+      details: error.message
     });
   }
 });
@@ -362,7 +360,7 @@ router.get("/test", async (req, res) => {
  * CHAT HISTORY ENDPOINT
  * =====================================================
  */
-router.get("/history/:sessionId", auth, async (req, res) => {
+router.get('/history/:sessionId', auth, async (req, res) => {
   try {
     const { sessionId } = req.params;
 
@@ -370,18 +368,18 @@ router.get("/history/:sessionId", auth, async (req, res) => {
       `${AI_SERVICE_URL}/api/history/${req.user.id}/${sessionId}`,
       {
         headers: {
-          Authorization: `Bearer ${INTERNAL_API_SECRET}`,
+          'Authorization': `Bearer ${INTERNAL_API_SECRET}`
         },
-        timeout: 10000,
-      },
+        timeout: 10000
+      }
     );
 
     res.json(response.data);
   } catch (error) {
-    console.error("❌ History error:", error.message);
+    console.error('❌ History error:', error.message);
     res.status(500).json({
       success: false,
-      error: "Failed to fetch history",
+      error: 'Failed to fetch history'
     });
   }
 });

@@ -1,4 +1,4 @@
-const prisma = require('../config/database');
+const prisma = require("../config/database");
 
 // @desc    Get all subscription plans
 // @route   GET /api/subscriptions/plans
@@ -13,17 +13,17 @@ exports.getAllPlans = async (req, res, next) => {
             id: true,
             name: true,
             slug: true,
-            icon: true
-          }
-        }
+            icon: true,
+          },
+        },
       },
-      orderBy: { price: 'asc' }
+      orderBy: { price: "asc" },
     });
 
     res.json({
       success: true,
       count: plans.length,
-      data: plans
+      data: plans,
     });
   } catch (error) {
     next(error);
@@ -40,20 +40,20 @@ exports.getPlanById = async (req, res, next) => {
     const plan = await prisma.subscriptionPlan.findUnique({
       where: { id },
       include: {
-        gptProduct: true
-      }
+        gptProduct: true,
+      },
     });
 
     if (!plan) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Plan not found' 
+      return res.status(404).json({
+        success: false,
+        message: "Plan not found",
       });
     }
 
     res.json({
       success: true,
-      data: plan
+      data: plan,
     });
   } catch (error) {
     next(error);
@@ -70,13 +70,13 @@ exports.subscribe = async (req, res, next) => {
 
     // Check if plan exists
     const plan = await prisma.subscriptionPlan.findUnique({
-      where: { id: planId }
+      where: { id: planId },
     });
 
     if (!plan) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Plan not found' 
+      return res.status(404).json({
+        success: false,
+        message: "Plan not found",
       });
     }
 
@@ -85,8 +85,8 @@ exports.subscribe = async (req, res, next) => {
     if (plan.price === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Free plan is automatically assigned. You already have it!',
-        hint: 'To upgrade, choose Starter or Pro plan.'
+        message: "Free plan is automatically assigned. You already have it!",
+        hint: "To upgrade, choose Starter or Pro plan.",
       });
     }
 
@@ -94,43 +94,55 @@ exports.subscribe = async (req, res, next) => {
     const existingSubscription = await prisma.userSubscription.findFirst({
       where: {
         userId,
-        status: 'ACTIVE'
+        status: "ACTIVE",
       },
       include: {
         plan: {
           select: {
+            id: true,
             name: true,
-            price: true
-          }
-        }
-      }
+            price: true,
+          },
+        },
+      },
     });
 
     if (existingSubscription) {
-      // Allow upgrading from Free to Paid
-      if (existingSubscription.plan.price === 0 && plan.price > 0) {
-        console.log(`📈 User ${userId} upgrading from Free to ${plan.name}`);
-        // Cancel Free plan subscription
-        await prisma.userSubscription.update({
-          where: { id: existingSubscription.id },
-          data: {
-            status: 'CANCELLED',
-            cancelledAt: new Date()
-          }
-        });
-      } else {
-        // Already has a paid plan
-        return res.status(400).json({ 
-          success: false, 
-          message: `You already have an active ${existingSubscription.plan.name} subscription. Please cancel it first or contact support to upgrade.`
+      // Prevent subscribing to the same plan
+      if (existingSubscription.plan.id === planId) {
+        return res.status(400).json({
+          success: false,
+          message: `You already have an active ${existingSubscription.plan.name} subscription.`,
         });
       }
+
+      // Allow upgrading/downgrading from any plan to any other plan
+      const isUpgrade = plan.price > existingSubscription.plan.price;
+      const isDowngrade = plan.price < existingSubscription.plan.price;
+      const actionType = isUpgrade
+        ? "upgrading"
+        : isDowngrade
+          ? "downgrading"
+          : "switching";
+
+      console.log(
+        `📈 User ${userId} ${actionType} from ${existingSubscription.plan.name} to ${plan.name}`,
+      );
+
+      // Cancel the existing subscription
+      await prisma.userSubscription.update({
+        where: { id: existingSubscription.id },
+        data: {
+          status: "CANCELLED",
+          cancelledAt: new Date(),
+        },
+      });
     }
 
     // Calculate end date
     const startDate = new Date();
     const endDate = new Date();
-    if (plan.duration === 'MONTHLY') {
+    if (plan.duration === "MONTHLY") {
       endDate.setMonth(endDate.getMonth() + 1);
     } else {
       endDate.setFullYear(endDate.getFullYear() + 1);
@@ -141,24 +153,24 @@ exports.subscribe = async (req, res, next) => {
       data: {
         userId,
         planId,
-        status: 'ACTIVE',
+        status: "ACTIVE",
         startDate,
         endDate,
-        requestsUsed: 0 // Reset usage on new subscription
+        requestsUsed: 0, // Reset usage on new subscription
       },
       include: {
         plan: {
           include: {
-            gptProduct: true
-          }
-        }
-      }
+            gptProduct: true,
+          },
+        },
+      },
     });
 
     res.status(201).json({
       success: true,
       message: `Successfully subscribed to ${plan.name} plan`,
-      data: subscription
+      data: subscription,
     });
   } catch (error) {
     next(error);
@@ -173,22 +185,24 @@ exports.getMySubscription = async (req, res, next) => {
     const subscription = await prisma.userSubscription.findFirst({
       where: {
         userId: req.user.id,
-        status: 'ACTIVE'
+        status: "ACTIVE",
       },
       include: {
         plan: {
           include: {
-            gptProduct: true
-          }
-        }
-      }
+            gptProduct: true,
+          },
+        },
+      },
     });
 
     // SAFETY NET: If no subscription found, auto-create Free plan
     if (!subscription) {
-      console.log('⚠️  No active subscription found, auto-subscribing to Free plan...');
-      
-      const { autoSubscribeFreePlan } = require('../services/auth.service');
+      console.log(
+        "⚠️  No active subscription found, auto-subscribing to Free plan...",
+      );
+
+      const { autoSubscribeFreePlan } = require("../services/auth.service");
       const newSubscription = await autoSubscribeFreePlan(req.user.id);
 
       if (newSubscription) {
@@ -198,23 +212,23 @@ exports.getMySubscription = async (req, res, next) => {
           include: {
             plan: {
               include: {
-                gptProduct: true
-              }
-            }
-          }
+                gptProduct: true,
+              },
+            },
+          },
         });
 
         return res.json({
           success: true,
           data: completeSubscription,
-          autoCreated: true
+          autoCreated: true,
         });
       }
     }
 
     res.json({
       success: true,
-      data: subscription
+      data: subscription,
     });
   } catch (error) {
     next(error);
@@ -231,17 +245,17 @@ exports.getMySubscriptions = async (req, res, next) => {
       include: {
         plan: {
           include: {
-            gptProduct: true
-          }
-        }
+            gptProduct: true,
+          },
+        },
       },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: "desc" },
     });
 
     res.json({
       success: true,
       count: subscriptions.length,
-      data: subscriptions
+      data: subscriptions,
     });
   } catch (error) {
     next(error);
@@ -256,22 +270,22 @@ exports.cancelSubscription = async (req, res, next) => {
     const subscription = await prisma.userSubscription.findFirst({
       where: {
         userId: req.user.id,
-        status: 'ACTIVE'
+        status: "ACTIVE",
       },
       include: {
         plan: {
           select: {
             name: true,
-            price: true
-          }
-        }
-      }
+            price: true,
+          },
+        },
+      },
     });
 
     if (!subscription) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'No active subscription found' 
+      return res.status(404).json({
+        success: false,
+        message: "No active subscription found",
       });
     }
 
@@ -279,8 +293,8 @@ exports.cancelSubscription = async (req, res, next) => {
     if (subscription.plan.price === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Cannot cancel Free plan. This is your default plan.',
-        hint: 'Free plan stays active until you upgrade.'
+        message: "Cannot cancel Free plan. This is your default plan.",
+        hint: "Free plan stays active until you upgrade.",
       });
     }
 
@@ -288,19 +302,19 @@ exports.cancelSubscription = async (req, res, next) => {
     const updatedSubscription = await prisma.userSubscription.update({
       where: { id: subscription.id },
       data: {
-        status: 'CANCELLED',
-        cancelledAt: new Date()
-      }
+        status: "CANCELLED",
+        cancelledAt: new Date(),
+      },
     });
 
     // 🎯 AUTO-REVERT TO FREE PLAN
-    const { autoSubscribeFreePlan } = require('../services/auth.service');
+    const { autoSubscribeFreePlan } = require("../services/auth.service");
     await autoSubscribeFreePlan(req.user.id);
 
     res.json({
       success: true,
       message: `${subscription.plan.name} subscription cancelled. You've been reverted to the Free plan.`,
-      data: updatedSubscription
+      data: updatedSubscription,
     });
   } catch (error) {
     next(error);
@@ -315,32 +329,32 @@ exports.getUsage = async (req, res, next) => {
     const subscription = await prisma.userSubscription.findFirst({
       where: {
         userId: req.user.id,
-        status: 'ACTIVE'
+        status: "ACTIVE",
       },
       include: {
-        plan: true
-      }
+        plan: true,
+      },
     });
 
     if (!subscription) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'No active subscription found' 
+      return res.status(404).json({
+        success: false,
+        message: "No active subscription found",
       });
     }
 
     const usage = {
       requestsUsed: subscription.requestsUsed,
       requestsLimit: subscription.plan.maxRequests,
-      percentage: subscription.plan.maxRequests 
-        ? (subscription.requestsUsed / subscription.plan.maxRequests) * 100 
+      percentage: subscription.plan.maxRequests
+        ? (subscription.requestsUsed / subscription.plan.maxRequests) * 100
         : 0,
-      lastResetDate: subscription.lastResetDate
+      lastResetDate: subscription.lastResetDate,
     };
 
     res.json({
       success: true,
-      data: usage
+      data: usage,
     });
   } catch (error) {
     next(error);
@@ -352,7 +366,16 @@ exports.getUsage = async (req, res, next) => {
 // @access  Private/Admin
 exports.createPlan = async (req, res, next) => {
   try {
-    const { name, description, price, duration, features, maxRequests, gptProductId, stripePriceId } = req.body;
+    const {
+      name,
+      description,
+      price,
+      duration,
+      features,
+      maxRequests,
+      gptProductId,
+      stripePriceId,
+    } = req.body;
 
     const plan = await prisma.subscriptionPlan.create({
       data: {
@@ -363,14 +386,14 @@ exports.createPlan = async (req, res, next) => {
         features,
         maxRequests,
         gptProductId,
-        stripePriceId
-      }
+        stripePriceId,
+      },
     });
 
     res.status(201).json({
       success: true,
-      message: 'Plan created successfully',
-      data: plan
+      message: "Plan created successfully",
+      data: plan,
     });
   } catch (error) {
     next(error);
@@ -387,13 +410,13 @@ exports.updatePlan = async (req, res, next) => {
 
     const plan = await prisma.subscriptionPlan.update({
       where: { id },
-      data: updateData
+      data: updateData,
     });
 
     res.json({
       success: true,
-      message: 'Plan updated successfully',
-      data: plan
+      message: "Plan updated successfully",
+      data: plan,
     });
   } catch (error) {
     next(error);
@@ -411,7 +434,7 @@ exports.deletePlan = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Plan deleted successfully'
+      message: "Plan deleted successfully",
     });
   } catch (error) {
     next(error);

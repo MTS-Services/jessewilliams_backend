@@ -1,29 +1,26 @@
 // Subscription Service
 // Handles credit tracking and validation
 
-const prisma = require('../config/database');
-const { tokensToCredits, creditsToTokens } = require('../utils/tokenCounter');
+const prisma = require("../config/database");
+const { tokensToCredits, creditsToTokens } = require("../utils/tokenCounter");
 
 // Get active subscription with remaining credits
 const getActiveSubscription = async (userId) => {
   const subscription = await prisma.userSubscription.findFirst({
     where: {
       userId,
-      status: 'ACTIVE',
-      OR: [
-        { endDate: null },
-        { endDate: { gte: new Date() } }
-      ]
+      status: "ACTIVE",
+      OR: [{ endDate: null }, { endDate: { gte: new Date() } }],
     },
     include: {
       plan: {
         select: {
           name: true,
           maxRequests: true,
-          duration: true
-        }
-      }
-    }
+          duration: true,
+        },
+      },
+    },
   });
 
   if (!subscription) {
@@ -43,7 +40,7 @@ const getActiveSubscription = async (userId) => {
     maxCredits: tokensToCredits(maxTokens),
     usedCredits: tokensToCredits(usedTokens),
     remainingCredits: tokensToCredits(remainingTokens),
-    percentageUsed: maxTokens > 0 ? (usedTokens / maxTokens) * 100 : 0
+    percentageUsed: maxTokens > 0 ? (usedTokens / maxTokens) * 100 : 0,
   };
 };
 
@@ -54,23 +51,23 @@ const canMakeRequest = async (userId, estimatedTokens = 1000) => {
   if (!subscription) {
     return {
       allowed: false,
-      reason: 'NO_SUBSCRIPTION',
-      message: 'No active subscription found. Please subscribe to continue.'
+      reason: "NO_SUBSCRIPTION",
+      message: "No active subscription found. Please subscribe to continue.",
     };
   }
 
   if (subscription.remainingTokens < estimatedTokens) {
     return {
       allowed: false,
-      reason: 'INSUFFICIENT_CREDITS',
+      reason: "INSUFFICIENT_CREDITS",
       message: `Insufficient credits. You need ${tokensToCredits(estimatedTokens).toFixed(2)} credits but have ${subscription.remainingCredits.toFixed(2)} remaining.`,
-      subscription
+      subscription,
     };
   }
 
   return {
     allowed: true,
-    subscription
+    subscription,
   };
 };
 
@@ -79,36 +76,37 @@ const deductTokens = async (userId, tokensUsed) => {
   const subscription = await getActiveSubscription(userId);
 
   if (!subscription) {
-    throw new Error('No active subscription found');
+    throw new Error("No active subscription found");
   }
 
   const updated = await prisma.userSubscription.update({
     where: { id: subscription.id },
     data: {
       requestsUsed: {
-        increment: tokensUsed
-      }
-    }
+        increment: tokensUsed,
+      },
+    },
   });
 
-  console.log(`✅ Deducted ${tokensUsed} tokens (${tokensToCredits(tokensUsed).toFixed(3)} credits) from user ${userId}`);
+  console.log(
+    `✅ Deducted ${tokensUsed} tokens (${tokensToCredits(tokensUsed).toFixed(3)} credits) from user ${userId}`,
+  );
 
   return updated;
 };
 
-
- // Reset monthly usage (called by cron job)
+// Reset monthly usage (called by cron job)
 const resetMonthlyUsage = async () => {
   const monthlySubscriptions = await prisma.userSubscription.findMany({
     where: {
       plan: {
-        duration: 'MONTHLY'
+        duration: "MONTHLY",
       },
-      status: 'ACTIVE',
+      status: "ACTIVE",
       lastResetDate: {
-        lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) // 30 days ago
-      }
-    }
+        lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // 30 days ago
+      },
+    },
   });
 
   for (const subscription of monthlySubscriptions) {
@@ -116,16 +114,18 @@ const resetMonthlyUsage = async () => {
       where: { id: subscription.id },
       data: {
         requestsUsed: 0,
-        lastResetDate: new Date()
-      }
+        lastResetDate: new Date(),
+      },
     });
   }
 
-  console.log(`🔄 Reset usage for ${monthlySubscriptions.length} monthly subscriptions`);
+  console.log(
+    `🔄 Reset usage for ${monthlySubscriptions.length} monthly subscriptions`,
+  );
   return monthlySubscriptions.length;
 };
 
- // Get usage statistics
+// Get usage statistics
 const getUsageStats = async (userId) => {
   const subscription = await getActiveSubscription(userId);
 
@@ -138,9 +138,9 @@ const getUsageStats = async (userId) => {
     where: {
       userId,
       createdAt: {
-        gte: subscription.startDate
-      }
-    }
+        gte: subscription.startDate,
+      },
+    },
   });
 
   return {
@@ -148,7 +148,7 @@ const getUsageStats = async (userId) => {
       plan: subscription.plan.name,
       status: subscription.status,
       startDate: subscription.startDate,
-      endDate: subscription.endDate
+      endDate: subscription.endDate,
     },
     usage: {
       maxCredits: subscription.maxCredits,
@@ -157,12 +157,12 @@ const getUsageStats = async (userId) => {
       percentageUsed: subscription.percentageUsed,
       maxTokens: subscription.maxTokens,
       usedTokens: subscription.usedTokens,
-      remainingTokens: subscription.remainingTokens
+      remainingTokens: subscription.remainingTokens,
     },
     activity: {
       totalChats: chatCount,
-      lastResetDate: subscription.lastResetDate
-    }
+      lastResetDate: subscription.lastResetDate,
+    },
   };
 };
 
@@ -171,5 +171,5 @@ module.exports = {
   canMakeRequest,
   deductTokens,
   resetMonthlyUsage,
-  getUsageStats
+  getUsageStats,
 };

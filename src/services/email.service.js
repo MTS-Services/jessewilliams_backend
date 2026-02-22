@@ -201,7 +201,7 @@ const sendPasswordResetOTP = async (email, otp, fullName) => {
  * Send password reset link
  */
 const sendPasswordResetLink = async (email, resetToken, fullName) => {
-  const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+  const resetUrl = `${process.env.FRONTEND_URL}/auth/reset-password?token=${resetToken}`;
 
   const mailOptions = {
     from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,

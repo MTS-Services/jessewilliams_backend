@@ -1,13 +1,13 @@
 const nodemailer = require("nodemailer");
 
-// Test email configuration - GoDaddy SMTP
+// Test email configuration - GoDaddy SMTP (Port 465 SSL)
 const testEmailConfig = {
   host: "smtpout.secureserver.net",
   port: 465,
   secure: true,
   auth: {
-    user: "no-reply@addvancedai.com",
-    pass: "Williams@12345A",
+    user: "information@addvancedai.com",
+    pass: "Williams@12345QQ",
   },
 };
 

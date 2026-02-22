@@ -1,22 +1,22 @@
-const nodemailer = require('nodemailer');
+const nodemailer = require("nodemailer");
 
 // Create transporter
 const transporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST,
   port: parseInt(process.env.EMAIL_PORT),
-  secure: process.env.EMAIL_SECURE === 'true',
+  secure: process.env.EMAIL_SECURE === "true",
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
+    pass: process.env.EMAIL_PASS,
+  },
 });
 
 // Verify transporter configuration
 transporter.verify((error, success) => {
   if (error) {
-    console.error('❌ Email service error:', error);
+    console.error("❌ Email service error:", error);
   } else {
-    console.log('✅ Email service ready');
+    console.log("✅ Email service ready");
   }
 });
 
@@ -30,11 +30,11 @@ const generateOTP = () => {
 /**
  * Send OTP email for registration
  */
-const sendOTPEmail = async (email, otp, fullName = 'User') => {
+const sendOTPEmail = async (email, otp, fullName = "User") => {
   const mailOptions = {
     from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: 'Verify Your Email - AdvancedAI',
+    subject: "Verify Your Email - AdvancedAI",
     html: `
       <!DOCTYPE html>
       <html>
@@ -73,14 +73,14 @@ const sendOTPEmail = async (email, otp, fullName = 'User') => {
         </div>
       </body>
       </html>
-    `
+    `,
   };
 
   try {
     await transporter.sendMail(mailOptions);
     return { success: true };
   } catch (error) {
-    console.error('Email send error:', error);
+    console.error("Email send error:", error);
     return { success: false, error: error.message };
   }
 };
@@ -92,7 +92,7 @@ const sendWelcomeEmail = async (email, fullName) => {
   const mailOptions = {
     from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: 'Welcome to AdvancedAI!',
+    subject: "Welcome to AdvancedAI!",
     html: `
       <!DOCTYPE html>
       <html>
@@ -132,14 +132,14 @@ const sendWelcomeEmail = async (email, fullName) => {
         </div>
       </body>
       </html>
-    `
+    `,
   };
 
   try {
     await transporter.sendMail(mailOptions);
     return { success: true };
   } catch (error) {
-    console.error('Email send error:', error);
+    console.error("Email send error:", error);
     return { success: false, error: error.message };
   }
 };
@@ -151,7 +151,7 @@ const sendPasswordResetOTP = async (email, otp, fullName) => {
   const mailOptions = {
     from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: 'Password Reset OTP - AdvancedAI',
+    subject: "Password Reset OTP - AdvancedAI",
     html: `
       <!DOCTYPE html>
       <html>
@@ -185,14 +185,136 @@ const sendPasswordResetOTP = async (email, otp, fullName) => {
         </div>
       </body>
       </html>
-    `
+    `,
   };
 
   try {
     await transporter.sendMail(mailOptions);
     return { success: true };
   } catch (error) {
-    console.error('Email send error:', error);
+    console.error("Email send error:", error);
+    return { success: false, error: error.message };
+  }
+};
+
+/**
+ * Send password reset link
+ */
+const sendPasswordResetLink = async (email, resetToken, fullName) => {
+  const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+
+  const mailOptions = {
+    from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
+    to: email,
+    subject: "Reset Your Password - AdvancedAI",
+    html: `
+     <!doctype html>
+<html lang="en">
+  <head>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        line-height: 1.6;
+        color: #333;
+      }
+      .container {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        background: linear-gradient(135deg, #4465f8 0%, #422d57 100%);
+        color: white;
+        padding: 30px;
+        text-align: center;
+        border-radius: 10px 10px 0 0;
+      }
+      .content {
+        background: #f9f9f9;
+        padding: 30px;
+        border-radius: 0 0 10px 10px;
+      }
+      .button {
+        display: inline-block;
+        background: #667eea;
+        color: white;
+        padding: 15px 40px;
+        text-decoration: none;
+        border-radius: 5px;
+        margin: 20px 0;
+        font-weight: bold;
+      }
+      .warning {
+        background: #fff3cd;
+        border-left: 4px solid #ffc107;
+        padding: 15px;
+        margin: 20px 0;
+      }
+      .footer {
+        text-align: center;
+        margin-top: 20px;
+        color: #666;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h4>🔒 Password Reset Request</h4>
+      </div>
+      <div class="content">
+        <h4>Hello ${fullName}!</h4>
+        <p>
+          We received a request to reset your password. Click the button below
+          to reset it:
+        </p>
+
+        <div style="text-align: center">
+          <a href="${resetUrl}" class="button">Reset Password</a>
+        </div>
+
+        <p>Or copy and paste this link into your browser:</p>
+        <p
+          style="
+            word-break: break-all;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+          "
+        >
+          ${resetUrl}
+        </p>
+
+        <div class="warning">
+          <strong>⚠️ Important:</strong> This link will expire in 1 hour for
+          security reasons.
+        </div>
+
+        <p>
+          <strong
+            >If you didn't request this password reset, please ignore this email
+            and your password will remain unchanged.</strong
+          >
+        </p>
+
+        <div class="footer">
+          <p>&copy; 2025 AdvancedAI. All rights reserved.</p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
+
+    `,
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    return { success: true };
+  } catch (error) {
+    console.error("Email send error:", error);
     return { success: false, error: error.message };
   }
 };
@@ -201,5 +323,6 @@ module.exports = {
   generateOTP,
   sendOTPEmail,
   sendWelcomeEmail,
-  sendPasswordResetOTP
+  sendPasswordResetOTP,
+  sendPasswordResetLink,
 };

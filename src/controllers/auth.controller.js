@@ -1,6 +1,6 @@
-const authService = require('../services/auth.service');
-const prisma = require('../config/database');
-const bcrypt = require('bcryptjs');
+const authService = require("../services/auth.service");
+const prisma = require("../config/database");
+const bcrypt = require("bcryptjs");
 
 // @desc    Register new user and send OTP
 // @route   POST /api/auth/register
@@ -13,14 +13,15 @@ exports.register = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: 'Registration successful! Please check your email for OTP verification.',
-      data: { user }
+      message:
+        "Registration successful! Please check your email for OTP verification.",
+      data: { user },
     });
   } catch (error) {
     if (error.message) {
       return res.status(400).json({
         success: false,
-        message: error.message
+        message: error.message,
       });
     }
     next(error);
@@ -37,7 +38,7 @@ exports.verifyOTP = async (req, res, next) => {
     if (!email || !otp) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide email and OTP'
+        message: "Please provide email and OTP",
       });
     }
 
@@ -45,14 +46,14 @@ exports.verifyOTP = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Email verified successfully!',
-      data: { user, token }
+      message: "Email verified successfully!",
+      data: { user, token },
     });
   } catch (error) {
     if (error.message) {
       return res.status(400).json({
         success: false,
-        message: error.message
+        message: error.message,
       });
     }
     next(error);
@@ -69,7 +70,7 @@ exports.resendOTP = async (req, res, next) => {
     if (!email) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide email'
+        message: "Please provide email",
       });
     }
 
@@ -77,13 +78,13 @@ exports.resendOTP = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'OTP sent successfully! Please check your email.'
+      message: "OTP sent successfully! Please check your email.",
     });
   } catch (error) {
     if (error.message) {
       return res.status(400).json({
         success: false,
-        message: error.message
+        message: error.message,
       });
     }
     next(error);
@@ -99,9 +100,9 @@ exports.login = async (req, res, next) => {
 
     // Validation
     if (!email || !password) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Please provide email and password' 
+      return res.status(400).json({
+        success: false,
+        message: "Please provide email and password",
       });
     }
 
@@ -109,14 +110,14 @@ exports.login = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Login successful',
-      data: { user, token }
+      message: "Login successful",
+      data: { user, token },
     });
   } catch (error) {
     if (error.message) {
       return res.status(400).json({
         success: false,
-        message: error.message
+        message: error.message,
       });
     }
     next(error);
@@ -138,13 +139,13 @@ exports.getMe = async (req, res, next) => {
         isActive: true,
         emailVerified: true,
         createdAt: true,
-        updatedAt: true
-      }
+        updatedAt: true,
+      },
     });
 
     res.json({
       success: true,
-      data: user
+      data: user,
     });
   } catch (error) {
     next(error);
@@ -166,14 +167,14 @@ exports.updateProfile = async (req, res, next) => {
         email: true,
         fullName: true,
         role: true,
-        updatedAt: true
-      }
+        updatedAt: true,
+      },
     });
 
     res.json({
       success: true,
-      message: 'Profile updated successfully',
-      data: user
+      message: "Profile updated successfully",
+      data: user,
     });
   } catch (error) {
     next(error);
@@ -188,23 +189,26 @@ exports.changePassword = async (req, res, next) => {
     const { currentPassword, newPassword } = req.body;
 
     if (!currentPassword || !newPassword) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Please provide current and new password' 
+      return res.status(400).json({
+        success: false,
+        message: "Please provide current and new password",
       });
     }
 
     // Get user with password
-    const user = await prisma.user.findUnique({ 
-      where: { id: req.user.id } 
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
     });
 
     // Verify current password
-    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password,
+    );
     if (!isPasswordValid) {
-      return res.status(401).json({ 
-        success: false, 
-        message: 'Current password is incorrect' 
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect",
       });
     }
 
@@ -214,14 +218,85 @@ exports.changePassword = async (req, res, next) => {
     // Update password
     await prisma.user.update({
       where: { id: req.user.id },
-      data: { password: hashedPassword }
+      data: { password: hashedPassword },
     });
 
     res.json({
       success: true,
-      message: 'Password changed successfully'
+      message: "Password changed successfully",
     });
   } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Forgot password - Send reset link via email
+// @route   POST /api/auth/forgot-password
+// @access  Public
+exports.forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide your email address",
+      });
+    }
+
+    await authService.forgotPassword(email);
+
+    res.json({
+      success: true,
+      message:
+        "Password reset link sent to your email. Please check your inbox.",
+    });
+  } catch (error) {
+    if (error.message) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    next(error);
+  }
+};
+
+// @desc    Reset password with token
+// @route   POST /api/auth/reset-password
+// @access  Public
+exports.resetPassword = async (req, res, next) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (!token || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide reset token and new password",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters long",
+      });
+    }
+
+    await authService.resetPassword(token, newPassword);
+
+    res.json({
+      success: true,
+      message:
+        "Password reset successfully! You can now login with your new password.",
+    });
+  } catch (error) {
+    if (error.message) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
     next(error);
   }
 };

@@ -1,14 +1,20 @@
-const prisma = require('../config/database');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { generateOTP, sendOTPEmail, sendWelcomeEmail } = require('./email.service');
+const prisma = require("../config/database");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+const {
+  generateOTP,
+  sendOTPEmail,
+  sendWelcomeEmail,
+  sendPasswordResetLink,
+} = require("./email.service");
 
 /**
  * Generate JWT token (15 days expiry)
  */
 const generateToken = (userId) => {
   return jwt.sign({ userId }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE || '15d'
+    expiresIn: process.env.JWT_EXPIRE || "15d",
   });
 };
 
@@ -18,13 +24,13 @@ const generateToken = (userId) => {
 const registerUser = async ({ email, password, fullName }) => {
   // Validation
   if (!email || !password) {
-    throw new Error('Please provide email and password');
+    throw new Error("Please provide email and password");
   }
 
   // Check if user exists
   const existingUser = await prisma.user.findUnique({ where: { email } });
   if (existingUser) {
-    throw new Error('User already exists with this email');
+    throw new Error("User already exists with this email");
   }
 
   // Hash password
@@ -42,7 +48,7 @@ const registerUser = async ({ email, password, fullName }) => {
       fullName,
       emailVerified: false,
       verificationToken: otp,
-      verificationTokenExpiry: otpExpiry
+      verificationTokenExpiry: otpExpiry,
     },
     select: {
       id: true,
@@ -50,8 +56,8 @@ const registerUser = async ({ email, password, fullName }) => {
       fullName: true,
       role: true,
       emailVerified: true,
-      createdAt: true
-    }
+      createdAt: true,
+    },
   });
 
   // Send OTP email
@@ -72,14 +78,14 @@ const autoSubscribeFreePlan = async (userId) => {
         price: 0,
         isActive: true,
         name: {
-          contains: 'Free',
-          mode: 'insensitive'
-        }
-      }
+          contains: "Free",
+          mode: "insensitive",
+        },
+      },
     });
 
     if (!freePlan) {
-      console.error('❌ Free plan not found! Skipping auto-subscription.');
+      console.error("❌ Free plan not found! Skipping auto-subscription.");
       return null;
     }
 
@@ -87,22 +93,24 @@ const autoSubscribeFreePlan = async (userId) => {
     const existingSubscription = await prisma.userSubscription.findFirst({
       where: {
         userId,
-        status: 'ACTIVE'
-      }
+        status: "ACTIVE",
+      },
     });
 
     if (existingSubscription) {
-      console.log('ℹ️  User already has an active subscription, skipping Free plan');
+      console.log(
+        "ℹ️  User already has an active subscription, skipping Free plan",
+      );
       return existingSubscription;
     }
 
     // 3. Calculate subscription dates
     const startDate = new Date();
     const endDate = new Date(startDate);
-    
-    if (freePlan.duration === 'MONTHLY') {
+
+    if (freePlan.duration === "MONTHLY") {
       endDate.setMonth(endDate.getMonth() + 1);
-    } else if (freePlan.duration === 'ANNUAL') {
+    } else if (freePlan.duration === "ANNUAL") {
       endDate.setFullYear(endDate.getFullYear() + 1);
     } else {
       // For Free plan with no expiry, set far future date
@@ -114,27 +122,29 @@ const autoSubscribeFreePlan = async (userId) => {
       data: {
         userId,
         planId: freePlan.id,
-        status: 'ACTIVE',
+        status: "ACTIVE",
         startDate,
         endDate,
         requestsUsed: 0,
-        lastResetDate: startDate
+        lastResetDate: startDate,
       },
       include: {
         plan: {
           select: {
             name: true,
-            maxRequests: true
-          }
-        }
-      }
+            maxRequests: true,
+          },
+        },
+      },
     });
 
-    console.log(`✅ Auto-subscribed user ${userId} to Free plan (${freePlan.maxRequests} tokens)`);
-    
+    console.log(
+      `✅ Auto-subscribed user ${userId} to Free plan (${freePlan.maxRequests} tokens)`,
+    );
+
     return subscription;
   } catch (error) {
-    console.error('❌ Error auto-subscribing to Free plan:', error);
+    console.error("❌ Error auto-subscribing to Free plan:", error);
     // Don't throw - registration should still succeed even if auto-subscription fails
     return null;
   }
@@ -144,24 +154,24 @@ const autoSubscribeFreePlan = async (userId) => {
  * Verify OTP and complete registration
  */
 const verifyOTP = async (email, otp) => {
-  const user = await prisma.user.findUnique({ 
-    where: { email } 
+  const user = await prisma.user.findUnique({
+    where: { email },
   });
 
   if (!user) {
-    throw new Error('User not found');
+    throw new Error("User not found");
   }
 
   if (user.emailVerified) {
-    throw new Error('Email already verified');
+    throw new Error("Email already verified");
   }
 
   if (!user.verificationToken || user.verificationToken !== otp) {
-    throw new Error('Invalid OTP');
+    throw new Error("Invalid OTP");
   }
 
   if (new Date() > user.verificationTokenExpiry) {
-    throw new Error('OTP has expired');
+    throw new Error("OTP has expired");
   }
 
   // Verify user
@@ -170,22 +180,22 @@ const verifyOTP = async (email, otp) => {
     data: {
       emailVerified: true,
       verificationToken: null,
-      verificationTokenExpiry: null
+      verificationTokenExpiry: null,
     },
     select: {
       id: true,
       email: true,
       fullName: true,
       role: true,
-      emailVerified: true
-    }
+      emailVerified: true,
+    },
   });
 
   // AUTO-SUBSCRIBE TO FREE PLAN
   await autoSubscribeFreePlan(verifiedUser.id);
 
   // Send welcome email
-  await sendWelcomeEmail(email, verifiedUser.fullName || 'User');
+  await sendWelcomeEmail(email, verifiedUser.fullName || "User");
 
   // Generate token
   const token = generateToken(verifiedUser.id);
@@ -200,11 +210,11 @@ const resendOTP = async (email) => {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user) {
-    throw new Error('User not found');
+    throw new Error("User not found");
   }
 
   if (user.emailVerified) {
-    throw new Error('Email already verified');
+    throw new Error("Email already verified");
   }
 
   // Generate new OTP
@@ -216,8 +226,8 @@ const resendOTP = async (email) => {
     where: { email },
     data: {
       verificationToken: otp,
-      verificationTokenExpiry: otpExpiry
-    }
+      verificationTokenExpiry: otpExpiry,
+    },
   });
 
   // Send OTP email
@@ -234,23 +244,23 @@ const loginUser = async (email, password) => {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user) {
-    throw new Error('Invalid credentials');
+    throw new Error("Invalid credentials");
   }
 
   // Check password
   const isPasswordValid = await bcrypt.compare(password, user.password);
   if (!isPasswordValid) {
-    throw new Error('Invalid credentials');
+    throw new Error("Invalid credentials");
   }
 
   // Check if email is verified
   if (!user.emailVerified) {
-    throw new Error('Please verify your email first');
+    throw new Error("Please verify your email first");
   }
 
   // Check if account is active
   if (!user.isActive) {
-    throw new Error('Account is deactivated');
+    throw new Error("Account is deactivated");
   }
 
   // ENSURE USER HAS FREE PLAN (safety net)
@@ -258,12 +268,14 @@ const loginUser = async (email, password) => {
   const hasSubscription = await prisma.userSubscription.findFirst({
     where: {
       userId: user.id,
-      status: 'ACTIVE'
-    }
+      status: "ACTIVE",
+    },
   });
 
   if (!hasSubscription) {
-    console.log('⚠️  User has no active subscription, auto-subscribing to Free plan...');
+    console.log(
+      "⚠️  User has no active subscription, auto-subscribing to Free plan...",
+    );
     await autoSubscribeFreePlan(user.id);
   }
 
@@ -276,11 +288,93 @@ const loginUser = async (email, password) => {
   return { user: userWithoutPassword, token };
 };
 
+/**
+ * Forgot Password - Generate reset token and send email
+ */
+const forgotPassword = async (email) => {
+  // Find user
+  const user = await prisma.user.findUnique({ where: { email } });
+
+  if (!user) {
+    throw new Error("No user found with this email address");
+  }
+
+  if (!user.emailVerified) {
+    throw new Error("Please verify your email first before resetting password");
+  }
+
+  // Generate reset token (32 bytes = 64 hex characters)
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  const resetTokenExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  // Save hashed token to database
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(resetToken)
+    .digest("hex");
+
+  await prisma.user.update({
+    where: { email },
+    data: {
+      resetPasswordToken: hashedToken,
+      resetPasswordExpiry: resetTokenExpiry,
+    },
+  });
+
+  // Send reset email with original token (not hashed)
+  await sendPasswordResetLink(email, resetToken, user.fullName || "User");
+
+  return { success: true };
+};
+
+/**
+ * Reset Password - Verify token and update password
+ */
+const resetPassword = async (token, newPassword) => {
+  if (!token || !newPassword) {
+    throw new Error("Please provide reset token and new password");
+  }
+
+  // Hash the token from URL to compare with DB
+  const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
+  // Find user with valid token
+  const user = await prisma.user.findFirst({
+    where: {
+      resetPasswordToken: hashedToken,
+      resetPasswordExpiry: {
+        gt: new Date(),
+      },
+    },
+  });
+
+  if (!user) {
+    throw new Error("Invalid or expired reset token");
+  }
+
+  // Hash new password
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+  // Update password and clear reset token
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      password: hashedPassword,
+      resetPasswordToken: null,
+      resetPasswordExpiry: null,
+    },
+  });
+
+  return { success: true };
+};
+
 module.exports = {
   registerUser,
   verifyOTP,
   resendOTP,
   loginUser,
   generateToken,
-  autoSubscribeFreePlan
+  autoSubscribeFreePlan,
+  forgotPassword,
+  resetPassword,
 };

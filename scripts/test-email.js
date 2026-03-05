@@ -1,10 +1,10 @@
 const nodemailer = require("nodemailer");
 
-// Test email configuration - GoDaddy SMTP (Port 465 SSL)
+// Test email configuration - GoDaddy SMTP (Port 587 TLS)
 const testEmailConfig = {
   host: "smtpout.secureserver.net",
-  port: 465,
-  secure: true,
+  port: 587,
+  secure: false,
   auth: {
     user: "information@addvancedai.com",
     pass: "Williams@12345QQ",
@@ -33,7 +33,7 @@ async function sendTestEmail() {
   // Send test email
   const mailOptions = {
     from: `"AdvancedAI Test" <${testEmailConfig.auth.user}>`,
-    to: "shariarhosain1315@gmail.com",
+    to: "gangsn490@gmail.com",
     subject: "Test Email - AdvancedAI Email Service",
     html: `
       <!DOCTYPE html>
@@ -60,8 +60,8 @@ async function sendTestEmail() {
             <div class="info-box">
               <h3>Test Information:</h3>
               <p><strong>From:</strong> no-reply@addvancedai.com</p>
-              <p><strong>To:</strong> shariarhosain1315@gmail.com</p>
-              <p><strong>Service:</strong> Gmail SMTP</p>
+              <p><strong>To:</strong> gangsn490@gmail.com</p>
+              <p><strong>Service:</strong> GoDaddy SMTP</p>
               <p><strong>Date:</strong> ${new Date().toLocaleString()}</p>
             </div>
             
@@ -83,8 +83,8 @@ Success! Email service is working correctly.
 
 Test Information:
 - From: no-reply@addvancedai.com
-- To: shariarhosain1315@gmail.com
-- Service: Gmail SMTP
+- To: gangsn490@gmail.com
+- Service: GoDaddy SMTP
 - Date: ${new Date().toLocaleString()}
 
 If you received this email, the email service is functioning properly!`,
@@ -97,7 +97,7 @@ If you received this email, the email service is functioning properly!`,
     console.log("Message ID:", info.messageId);
     console.log("Response:", info.response);
     console.log("-----------------------------------");
-    console.log("📧 Check the inbox at: shariarhosain1315@gmail.com");
+    console.log("📧 Check the inbox at: gangsn490@gmail.com");
   } catch (error) {
     console.error("-----------------------------------");
     console.error("❌ Failed to send email");
@@ -107,7 +107,7 @@ If you received this email, the email service is functioning properly!`,
     if (error.message.includes("Invalid login")) {
       console.error("💡 Tip: Make sure the email and password are correct.");
       console.error(
-        "💡 For Gmail, you may need to use an App Password instead of the regular password.",
+        "💡 For GoDaddy, ensure that the SMTP settings are correct and that the account has permission to send emails.",
       );
       console.error(
         "💡 Enable 2FA and generate an App Password at: https://myaccount.google.com/apppasswords",

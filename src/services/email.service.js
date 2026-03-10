@@ -51,6 +51,9 @@ const sendOTPEmail = async (email, otp, fullName = "User") => {
       </head>
       <body>
         <div class="container">
+          <div style="text-align: center; padding: 20px 0;">
+            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+          </div>
           <div class="header">
             <h1>Email Verification</h1>
           </div>
@@ -107,6 +110,9 @@ const sendWelcomeEmail = async (email, fullName) => {
       </head>
       <body>
         <div class="container">
+          <div style="text-align: center; padding: 20px 0;">
+            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+          </div>
           <div class="header">
             <h1>Welcome to AdvancedAI!</h1>
           </div>
@@ -167,6 +173,9 @@ const sendPasswordResetOTP = async (email, otp, fullName) => {
       </head>
       <body>
         <div class="container">
+          <div style="text-align: center; padding: 20px 0;">
+            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+          </div>
           <div class="header">
             <h1>Password Reset Request</h1>
           </div>
@@ -260,6 +269,9 @@ const sendPasswordResetLink = async (email, resetToken, fullName) => {
   </head>
   <body>
     <div class="container">
+      <div style="text-align: center; padding: 20px 0;">
+        <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+      </div>
       <div class="header">
         <h4>🔒 Password Reset Request</h4>
       </div>
@@ -319,10 +331,98 @@ const sendPasswordResetLink = async (email, resetToken, fullName) => {
   }
 };
 
+/**
+ * Send contact message notification to admin
+ */
+const sendContactMessageEmail = async (contactData) => {
+  const { name, email, subject, message } = contactData;
+  const adminEmail = process.env.ADMIN_EMAIL;
+
+  if (!adminEmail) {
+    console.error("Admin email not configured");
+    return { success: false, error: "Admin email not configured" };
+  }
+
+  const mailOptions = {
+    from: `"Contact AddvancedAI" <${process.env.EMAIL_FROM}>`,
+    to: adminEmail,
+    replyTo: email,
+    subject: `New Contact Message: ${subject || "No Subject"}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: linear-gradient(135deg, #203286 0%, #18161a 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+          .header h1 { margin: 0; font-size: 18px; }
+          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+          .info-box { background: white; border-left: 4px solid #667eea; padding: 15px; margin: 20px 0; border-radius: 4px; }
+          .message-box { background: white; border: 1px solid #ddd; padding: 20px; margin: 20px 0; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }
+          .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+          strong { color: #667eea; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+        <div class="header">
+        <div style="text-align: center; padding: 10px 0;">
+          <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+        </div>
+            <h1>✨ New Contact Message Received from (${name})</h1>
+          </div>
+          <div class="content">
+            <div class="info-box">
+              <p><strong>From:</strong> ${name}</p>
+              <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
+              <p><strong>Subject:</strong> ${subject || "No Subject"}</p>
+              <p><strong>Received:</strong> ${new Date().toLocaleString()}</p>
+            </div>
+            
+            <h3>Received Message:</h3>
+            <div class="message-box">${message}</div>
+            
+            <p style="margin-top: 20px; padding: 15px; background: #e7f3ff; border-left: 4px solid #2196F3; border-radius: 4px;">
+              <strong>💡 Tip:</strong> You can reply directly to this email using the email address above.
+            </p>
+            
+            <div class="footer">
+              <p>&copy; 2025 AddvancedAI. All rights reserved.</p>
+            </div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `New Contact Message Received
+
+From: ${name}
+Email: ${email}
+Subject: ${subject || "No Subject"}
+Received: ${new Date().toLocaleString()}
+
+Message:
+${message}
+
+---
+You can reply directly to this email using the email address above.`,
+  };
+
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error("Error sending contact notification email:", error);
+    return { success: false, error: error.message };
+  }
+};
+
 module.exports = {
   generateOTP,
   sendOTPEmail,
   sendWelcomeEmail,
   sendPasswordResetOTP,
   sendPasswordResetLink,
+  sendContactMessageEmail,
 };

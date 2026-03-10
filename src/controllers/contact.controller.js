@@ -1,4 +1,5 @@
-const prisma = require('../config/database');
+const prisma = require("../config/database");
+const { sendContactMessageEmail } = require("../services/email.service");
 
 // @desc    Send contact message
 // @route   POST /api/contact
@@ -9,9 +10,9 @@ exports.sendMessage = async (req, res, next) => {
 
     // Validation
     if (!name || !email || !message) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Please provide name, email, and message' 
+      return res.status(400).json({
+        success: false,
+        message: "Please provide name, email, and message",
       });
     }
 
@@ -20,16 +21,27 @@ exports.sendMessage = async (req, res, next) => {
         name,
         email,
         subject,
-        message
-      }
+        message,
+      },
     });
 
-    // TODO: Send email notification to admin
+    // Send email notification to admin
+    const emailResult = await sendContactMessageEmail({
+      name,
+      email,
+      subject,
+      message,
+    });
+
+    if (!emailResult.success) {
+      console.error("Failed to send notification email:", emailResult.error);
+    }
 
     res.status(201).json({
       success: true,
-      message: 'Message sent successfully',
-      data: contactMessage
+      message: "Message sent successfully",
+      data: contactMessage,
+      emailNotified: emailResult.success,
     });
   } catch (error) {
     next(error);
@@ -41,19 +53,19 @@ exports.sendMessage = async (req, res, next) => {
 // @access  Private/Admin
 exports.getAllMessages = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, isRead = '' } = req.query;
+    const { page = 1, limit = 10, isRead = "" } = req.query;
     const skip = (page - 1) * limit;
 
-    const where = isRead !== '' ? { isRead: isRead === 'true' } : {};
+    const where = isRead !== "" ? { isRead: isRead === "true" } : {};
 
     const [messages, total] = await Promise.all([
       prisma.contactMessage.findMany({
         where,
         skip,
         take: parseInt(limit),
-        orderBy: { createdAt: 'desc' }
+        orderBy: { createdAt: "desc" },
       }),
-      prisma.contactMessage.count({ where })
+      prisma.contactMessage.count({ where }),
     ]);
 
     res.json({
@@ -62,8 +74,8 @@ exports.getAllMessages = async (req, res, next) => {
       pagination: {
         total,
         page: parseInt(page),
-        pages: Math.ceil(total / limit)
-      }
+        pages: Math.ceil(total / limit),
+      },
     });
   } catch (error) {
     next(error);
@@ -79,13 +91,13 @@ exports.markAsRead = async (req, res, next) => {
 
     const message = await prisma.contactMessage.update({
       where: { id },
-      data: { isRead: true }
+      data: { isRead: true },
     });
 
     res.json({
       success: true,
-      message: 'Message marked as read',
-      data: message
+      message: "Message marked as read",
+      data: message,
     });
   } catch (error) {
     next(error);
@@ -103,7 +115,7 @@ exports.deleteMessage = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Message deleted successfully'
+      message: "Message deleted successfully",
     });
   } catch (error) {
     next(error);

@@ -17,6 +17,7 @@ const aiProxyRoutes = require("./routes/ai-proxy.routes");
 const paymentController = require("./controllers/payment.controller");
 const feedbackRoutes = require("./routes/feedback.routes");
 const chatRoutes = require("./routes/chat.routes");
+const metaRoutes = require("./routes/meta.route");
 
 // Import error handler
 const errorHandler = require("./middleware/errorHandler");
@@ -76,6 +77,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/ai", aiProxyRoutes);
 app.use("/api/ai", feedbackRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api/meta", metaRoutes);
 
 // 404 handler
 app.use((req, res) => {

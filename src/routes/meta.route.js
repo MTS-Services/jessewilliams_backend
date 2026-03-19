@@ -47,6 +47,9 @@ router.get("/project-info", (req, res) => {
       author: {
         name: "Nayem Islam",
         role: "Full Stack Developer",
+        email: "inaeem707@gmail.com",
+        github: "https://github.com/Nayem707",
+        linkedin: "https://www.linkedin.com/in/naeem-islam-260522381/",
         responsibilities: [
           "System Architecture",
           "Backend API Design (Node.js + Express)",

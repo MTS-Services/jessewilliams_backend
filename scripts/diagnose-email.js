@@ -41,7 +41,7 @@ transporter.verify((error, success) => {
     console.log("\n📧 Attempting to send test email to admin...");
 
     const mailOptions = {
-      from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
+      from: `"AddvancedAI" <${process.env.EMAIL_FROM}>`,
       to: process.env.ADMIN_EMAIL,
       subject: "Test Email from Contact Feature",
       html: `

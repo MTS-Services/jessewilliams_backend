@@ -32,9 +32,9 @@ const generateOTP = () => {
  */
 const sendOTPEmail = async (email, otp, fullName = "User") => {
   const mailOptions = {
-    from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
+    from: `"AddvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: "Verify Your Email - AdvancedAI",
+    subject: "Verify Your Email - AddvancedAI",
     html: `
       <!DOCTYPE html>
       <html>
@@ -52,14 +52,14 @@ const sendOTPEmail = async (email, otp, fullName = "User") => {
       <body>
         <div class="container">
           <div style="text-align: center; padding: 20px 0;">
-            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AddvancedAI Logo" style="max-width: 200px; height: auto;">
           </div>
           <div class="header">
             <h1>Email Verification</h1>
           </div>
           <div class="content">
             <h2>Hello ${fullName}!</h2>
-            <p>Thank you for registering with AdvancedAI. Please use the following OTP to verify your email address:</p>
+            <p>Thank you for registering with AddvancedAI. Please use the following OTP to verify your email address:</p>
             
             <div class="otp-box">
               <p style="margin: 0; font-size: 14px; color: #666;">Your OTP Code</p>
@@ -70,7 +70,7 @@ const sendOTPEmail = async (email, otp, fullName = "User") => {
             <p>If you didn't request this verification, please ignore this email.</p>
             
             <div class="footer">
-              <p>&copy; 2025 AdvancedAI. All rights reserved.</p>
+              <p>&copy; 2025 AddvancedAI. All rights reserved.</p>
             </div>
           </div>
         </div>
@@ -93,9 +93,9 @@ const sendOTPEmail = async (email, otp, fullName = "User") => {
  */
 const sendWelcomeEmail = async (email, fullName) => {
   const mailOptions = {
-    from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
+    from: `"AddvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: "Welcome to AdvancedAI!",
+    subject: "Welcome to AddvancedAI",
     html: `
       <!DOCTYPE html>
       <html>
@@ -111,10 +111,10 @@ const sendWelcomeEmail = async (email, fullName) => {
       <body>
         <div class="container">
           <div style="text-align: center; padding: 20px 0;">
-            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AddvancedAI Logo" style="max-width: 200px; height: auto;">
           </div>
           <div class="header">
-            <h1>Welcome to AdvancedAI!</h1>
+            <h1>Welcome to AddvancedAI!</h1>
           </div>
           <div class="content">
             <h2>Hello ${fullName}!</h2>
@@ -133,7 +133,7 @@ const sendWelcomeEmail = async (email, fullName) => {
             
             <p>If you have any questions, feel free to reach out to our support team.</p>
             
-            <p>Best regards,<br>The AdvancedAI Team</p>
+            <p>Best regards,<br>The AddvancedAI Team</p>
           </div>
         </div>
       </body>
@@ -155,9 +155,9 @@ const sendWelcomeEmail = async (email, fullName) => {
  */
 const sendPasswordResetOTP = async (email, otp, fullName) => {
   const mailOptions = {
-    from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
+    from: `"AddvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: "Password Reset OTP - AdvancedAI",
+    subject: "Password Reset OTP - AddvancedAI",
     html: `
       <!DOCTYPE html>
       <html>
@@ -174,7 +174,7 @@ const sendPasswordResetOTP = async (email, otp, fullName) => {
       <body>
         <div class="container">
           <div style="text-align: center; padding: 20px 0;">
-            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+            <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AddvancedAI Logo" style="max-width: 200px; height: auto;">
           </div>
           <div class="header">
             <h1>Password Reset Request</h1>
@@ -213,9 +213,9 @@ const sendPasswordResetLink = async (email, resetToken, fullName) => {
   const resetUrl = `${process.env.FRONTEND_URL}/auth/reset-password?token=${resetToken}`;
 
   const mailOptions = {
-    from: `"AdvancedAI" <${process.env.EMAIL_FROM}>`,
+    from: `"AddvancedAI" <${process.env.EMAIL_FROM}>`,
     to: email,
-    subject: "Reset Your Password - AdvancedAI",
+    subject: "Reset Your Password - AddvancedAI",
     html: `
      <!doctype html>
 <html lang="en">
@@ -270,7 +270,7 @@ const sendPasswordResetLink = async (email, resetToken, fullName) => {
   <body>
     <div class="container">
       <div style="text-align: center; padding: 20px 0;">
-        <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+        <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AddvancedAI Logo" style="max-width: 200px; height: auto;">
       </div>
       <div class="header">
         <h4>🔒 Password Reset Request</h4>
@@ -312,7 +312,7 @@ const sendPasswordResetLink = async (email, resetToken, fullName) => {
         </p>
 
         <div class="footer">
-          <p>&copy; 2025 AdvancedAI. All rights reserved.</p>
+          <p>&copy; 2025 AddvancedAI. All rights reserved.</p>
         </div>
       </div>
     </div>
@@ -368,7 +368,7 @@ const sendContactMessageEmail = async (contactData) => {
         <div class="container">
         <div class="header">
         <div style="text-align: center; padding: 10px 0;">
-          <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AdvancedAI Logo" style="max-width: 200px; height: auto;">
+          <img src="https://addvancedai.com/img/addvanced-ai-logo.png" alt="AddvancedAI Logo" style="max-width: 200px; height: auto;">
         </div>
             <h1>✨ New Contact Message Received from (${name})</h1>
           </div>

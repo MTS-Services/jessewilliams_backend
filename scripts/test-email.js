@@ -281,7 +281,7 @@ async function sendTestEmail() {
     
     <!-- Footer -->
     <div class="footer">
-      <p>© 2025 AdvancedAI. All rights reserved.</p>
+      <p>© 2025 AddvancedAI. All rights reserved.</p>
       <p style="font-size: 11px; color: #9CA3AF;">
         123 Tech Street, San Francisco, CA 94105
       </p>  

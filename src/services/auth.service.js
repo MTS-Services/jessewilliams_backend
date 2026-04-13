@@ -22,13 +22,32 @@ const generateToken = (userId) => {
  * Register user and send OTP
  */
 const registerUser = async ({ email, password, fullName }) => {
+  // Normalize
+  const normalizedEmail = email?.toLowerCase().trim();
+  const trimmedName = fullName?.trim();
+
   // Validation
-  if (!email || !password) {
-    throw new Error("Please provide email and password");
+  if (!normalizedEmail || !password || !trimmedName) {
+    throw new Error("Please provide email, password, and full name");
   }
 
-  // Check if user exists
-  const existingUser = await prisma.user.findUnique({ where: { email } });
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(normalizedEmail)) {
+    throw new Error("Please provide a valid email address");
+  }
+
+  if (password.length < 8) {
+    throw new Error("Password must be at least 8 characters long");
+  }
+
+  if (trimmedName.length < 2) {
+    throw new Error("Full name must be at least 2 characters long");
+  }
+
+  // Check if user exists (case-insensitive to catch mixed-case duplicates)
+  const existingUser = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+  });
   if (existingUser) {
     throw new Error("User already exists with this email");
   }
@@ -43,9 +62,9 @@ const registerUser = async ({ email, password, fullName }) => {
   // Create user (unverified)
   const user = await prisma.user.create({
     data: {
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
-      fullName,
+      fullName: trimmedName,
       emailVerified: false,
       verificationToken: otp,
       verificationTokenExpiry: otpExpiry,
@@ -61,7 +80,7 @@ const registerUser = async ({ email, password, fullName }) => {
   });
 
   // Send OTP email
-  await sendOTPEmail(email, otp, fullName);
+  await sendOTPEmail(normalizedEmail, otp, trimmedName);
 
   return user;
 };
@@ -154,8 +173,9 @@ const autoSubscribeFreePlan = async (userId) => {
  * Verify OTP and complete registration
  */
 const verifyOTP = async (email, otp) => {
-  const user = await prisma.user.findUnique({
-    where: { email },
+  const normalizedEmail = email?.toLowerCase().trim();
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
   });
 
   if (!user) {
@@ -176,7 +196,7 @@ const verifyOTP = async (email, otp) => {
 
   // Verify user
   const verifiedUser = await prisma.user.update({
-    where: { email },
+    where: { id: user.id },
     data: {
       emailVerified: true,
       verificationToken: null,
@@ -195,7 +215,7 @@ const verifyOTP = async (email, otp) => {
   await autoSubscribeFreePlan(verifiedUser.id);
 
   // Send welcome email
-  await sendWelcomeEmail(email, verifiedUser.fullName || "User");
+  await sendWelcomeEmail(normalizedEmail, verifiedUser.fullName || "User");
 
   // Generate token
   const token = generateToken(verifiedUser.id);
@@ -207,7 +227,10 @@ const verifyOTP = async (email, otp) => {
  * Resend OTP
  */
 const resendOTP = async (email) => {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const normalizedEmail = email?.toLowerCase().trim();
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+  });
 
   if (!user) {
     throw new Error("User not found");
@@ -223,7 +246,7 @@ const resendOTP = async (email) => {
 
   // Update user
   await prisma.user.update({
-    where: { email },
+    where: { id: user.id },
     data: {
       verificationToken: otp,
       verificationTokenExpiry: otpExpiry,
@@ -231,7 +254,7 @@ const resendOTP = async (email) => {
   });
 
   // Send OTP email
-  await sendOTPEmail(email, otp, user.fullName);
+  await sendOTPEmail(user.email, otp, user.fullName);
 
   return { success: true };
 };
@@ -240,8 +263,11 @@ const resendOTP = async (email) => {
  * Login user
  */
 const loginUser = async (email, password) => {
-  // Find user
-  const user = await prisma.user.findUnique({ where: { email } });
+  const normalizedEmail = email?.toLowerCase().trim();
+  // Find user (case-insensitive to handle existing mixed-case emails)
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+  });
 
   if (!user) {
     throw new Error("Invalid credentials");
@@ -292,8 +318,11 @@ const loginUser = async (email, password) => {
  * Forgot Password - Generate reset token and send email
  */
 const forgotPassword = async (email) => {
-  // Find user
-  const user = await prisma.user.findUnique({ where: { email } });
+  const normalizedEmail = email?.toLowerCase().trim();
+  // Find user (case-insensitive to handle existing mixed-case emails)
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+  });
 
   if (!user) {
     throw new Error("No user found with this email address");
@@ -314,7 +343,7 @@ const forgotPassword = async (email) => {
     .digest("hex");
 
   await prisma.user.update({
-    where: { email },
+    where: { id: user.id },
     data: {
       resetPasswordToken: hashedToken,
       resetPasswordExpiry: resetTokenExpiry,
@@ -322,7 +351,7 @@ const forgotPassword = async (email) => {
   });
 
   // Send reset email with original token (not hashed)
-  await sendPasswordResetLink(email, resetToken, user.fullName || "User");
+  await sendPasswordResetLink(user.email, resetToken, user.fullName || "User");
 
   return { success: true };
 };

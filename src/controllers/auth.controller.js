@@ -9,6 +9,28 @@ exports.register = async (req, res, next) => {
   try {
     const { email, password, fullName } = req.body;
 
+    if (!email || !password || !fullName) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide email, password, and full name",
+      });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters long",
+      });
+    }
+
     const user = await authService.registerUser({ email, password, fullName });
 
     res.status(201).json({
@@ -18,7 +40,7 @@ exports.register = async (req, res, next) => {
       data: { user },
     });
   } catch (error) {
-    if (error.message) {
+    if (!error.code && error.message) {
       return res.status(400).json({
         success: false,
         message: error.message,
@@ -50,7 +72,7 @@ exports.verifyOTP = async (req, res, next) => {
       data: { user, token },
     });
   } catch (error) {
-    if (error.message) {
+    if (!error.code && error.message) {
       return res.status(400).json({
         success: false,
         message: error.message,
@@ -81,7 +103,7 @@ exports.resendOTP = async (req, res, next) => {
       message: "OTP sent successfully! Please check your email.",
     });
   } catch (error) {
-    if (error.message) {
+    if (!error.code && error.message) {
       return res.status(400).json({
         success: false,
         message: error.message,
@@ -106,6 +128,14 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
+
     const { user, token } = await authService.loginUser(email, password);
 
     res.json({
@@ -114,7 +144,7 @@ exports.login = async (req, res, next) => {
       data: { user, token },
     });
   } catch (error) {
-    if (error.message) {
+    if (!error.code && error.message) {
       return res.status(400).json({
         success: false,
         message: error.message,
@@ -159,6 +189,13 @@ exports.updateProfile = async (req, res, next) => {
   try {
     const { fullName } = req.body;
 
+    if (!fullName || !fullName.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a full name",
+      });
+    }
+
     const user = await prisma.user.update({
       where: { id: req.user.id },
       data: { fullName },
@@ -192,6 +229,20 @@ exports.changePassword = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: "Please provide current and new password",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 8 characters long",
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from the current password",
       });
     }
 
@@ -244,15 +295,34 @@ exports.forgotPassword = async (req, res, next) => {
       });
     }
 
-    await authService.forgotPassword(email);
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
 
+    // Attempt reset but swallow "not found" to prevent email enumeration
+    try {
+      await authService.forgotPassword(email);
+    } catch (serviceError) {
+      if (
+        !serviceError.message.includes("No user found") &&
+        !serviceError.message.includes("verify your email")
+      ) {
+        throw serviceError;
+      }
+    }
+
+    // Always return the same response regardless of whether the email exists
     res.json({
       success: true,
       message:
-        "Password reset link sent to your email. Please check your inbox.",
+        "If an account with that email exists, a password reset link has been sent.",
     });
   } catch (error) {
-    if (error.message) {
+    if (!error.code && error.message) {
       return res.status(400).json({
         success: false,
         message: error.message,
@@ -276,10 +346,10 @@ exports.resetPassword = async (req, res, next) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 6 characters long",
+        message: "Password must be at least 8 characters long",
       });
     }
 
@@ -291,7 +361,7 @@ exports.resetPassword = async (req, res, next) => {
         "Password reset successfully! You can now login with your new password.",
     });
   } catch (error) {
-    if (error.message) {
+    if (!error.code && error.message) {
       return res.status(400).json({
         success: false,
         message: error.message,
